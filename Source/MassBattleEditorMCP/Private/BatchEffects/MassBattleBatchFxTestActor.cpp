@@ -23,6 +23,7 @@
 #include "Subsystems/MassBattleSubsystem.h"
 #include "Tasks/MassBattleBPTaskAgentsChaseAttack.h"
 #include "TimerManager.h"
+#include "Tasks/MassBattleBPTaskAgentsMoveTo.h"
 
 namespace
 {
