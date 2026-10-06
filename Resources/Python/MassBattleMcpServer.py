@@ -5,7 +5,14 @@ import sys
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Optional
 
-from mcp.server.fastmcp import FastMCP
+try:
+    # 官方 mcp SDK 1.x 的 FastMCP（插件 Resources/Python/uv.lock 锁定的路径）。
+    from mcp.server.fastmcp import FastMCP
+except ImportError:  # pragma: no cover - 仅在没有 mcp 1.x 的环境里走到
+    # mcp SDK 2.x 起 FastMCP 已更名（mcp.server.mcpserver），旧导入路径会被移除。
+    # 回退到独立的 fastmcp 包（>=3.0）：它与 mcp 包解耦（只依赖 mcp-types），
+    # 并保留了脚本用到的 FastMCP(name, lifespan=...) / @mcp.tool() / mcp.run(transport="stdio")。
+    from fastmcp import FastMCP  # type: ignore
 
 from mcp_config import COMMAND_TIMEOUT, CONNECT_TIMEOUT, UNREAL_HOST, UNREAL_PORT
 
