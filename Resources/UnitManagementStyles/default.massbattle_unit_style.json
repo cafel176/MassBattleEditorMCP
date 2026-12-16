@@ -28,6 +28,7 @@
     "Damage",
     "Defence",
     "Trace",
+    "FieldTraces",
     "Visualize",
     "LODShared",
     "AnimShared"

@@ -92,7 +92,7 @@ static EFieldRole ClassifyTopLevelField(const FString& Name)
 		TEXT("Animating"), TEXT("Tracing"), TEXT("TracingShared"), TEXT("Moving"), TEXT("Navigating"),
 		TEXT("Gathering"), TEXT("Appearing"), TEXT("Patrolling"), TEXT("Reinforcing"),
 		TEXT("Returning"), TEXT("Attacking"), TEXT("Debuffing"), TEXT("BeingSelect"),
-		TEXT("BeingHit"), TEXT("Dying")
+		TEXT("BeingHit"), TEXT("Dying"), TEXT("Communication")
 	};
 	static const TSet<FString> SharedFields = {
 		TEXT("PhysicsShared"), TEXT("CurveShared"), TEXT("TrafficShared"), TEXT("LODShared"), TEXT("AnimShared")
@@ -735,6 +735,61 @@ static bool ApplyJsonValueToProperty(FProperty* Property, void* ValuePtr, const 
 		return false;
 	}
 
+	// 枚举：PropertyToJsonValue 输出的是短名（如 SectorTraceByTraits），ImportText 不一定认，
+	// 这里直接按全名/短名解析后写入底层整型值（FieldTraces 等结构体数组会走到这里）。
+	if (FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))
+	{
+		if (Value->Type == EJson::String)
+		{
+			const UEnum* Enum = EnumProperty->GetEnum();
+			const FString StrValue = Value->AsString();
+			int64 IntValue = Enum ? Enum->GetValueByName(FName(*StrValue)) : INDEX_NONE;
+			if (Enum && IntValue == INDEX_NONE)
+			{
+				for (int32 EnumIndex = 0; EnumIndex < Enum->NumEnums(); ++EnumIndex)
+				{
+					const int64 CandidateValue = Enum->GetValueByIndex(EnumIndex);
+					if (Enum->GetNameStringByValue(CandidateValue) == StrValue)
+					{
+						IntValue = CandidateValue;
+						break;
+					}
+				}
+			}
+			if (IntValue != INDEX_NONE)
+			{
+				EnumProperty->GetUnderlyingProperty()->SetIntPropertyValue(ValuePtr, IntValue);
+				return true;
+			}
+		}
+	}
+	else if (FByteProperty* ByteProperty = CastField<FByteProperty>(Property))
+	{
+		if (ByteProperty->Enum && Value->Type == EJson::String)
+		{
+			const UEnum* Enum = ByteProperty->Enum;
+			const FString StrValue = Value->AsString();
+			int64 IntValue = Enum->GetValueByName(FName(*StrValue));
+			if (IntValue == INDEX_NONE)
+			{
+				for (int32 EnumIndex = 0; EnumIndex < Enum->NumEnums(); ++EnumIndex)
+				{
+					const int64 CandidateValue = Enum->GetValueByIndex(EnumIndex);
+					if (Enum->GetNameStringByValue(CandidateValue) == StrValue)
+					{
+						IntValue = CandidateValue;
+						break;
+					}
+				}
+			}
+			if (IntValue != INDEX_NONE)
+			{
+				ByteProperty->SetIntPropertyValue(ValuePtr, IntValue);
+				return true;
+			}
+		}
+	}
+
 	if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
 	{
 		if (Value->Type != EJson::Object)
@@ -1032,6 +1087,7 @@ static TArray<FString> GetFallbackSimpleTopLevelFields()
 		TEXT("Damage"),
 		TEXT("Defence"),
 		TEXT("Trace"),
+		TEXT("FieldTraces"),
 		TEXT("Visualize"),
 		TEXT("LODShared"),
 		TEXT("AnimShared")
@@ -2173,6 +2229,24 @@ static TSharedPtr<FJsonObject> BuildFieldSchemaObject(const FString& Path, FProp
 	return Field;
 }
 
+static void AddSchemaFieldsRecursive(TArray<TSharedPtr<FJsonValue>>& OutFields, UStruct* Struct, const FString& Prefix, EFieldRole Role, int32 Depth);
+
+static void AddSchemaNestedProperty(TArray<TSharedPtr<FJsonValue>>& OutFields, FProperty* Property, const FString& Path, EFieldRole Role, int32 Depth)
+{
+	if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
+	{
+		AddSchemaFieldsRecursive(OutFields, StructProperty->Struct, Path, Role, Depth - 1);
+	}
+	else if (FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property))
+	{
+		// 数组元素为结构体时展开到 <Array>[].<Field>（例如 FieldTraces[].FieldIndex）。
+		if (FStructProperty* ElementStruct = CastField<FStructProperty>(ArrayProperty->Inner))
+		{
+			AddSchemaFieldsRecursive(OutFields, ElementStruct->Struct, Path + TEXT("[]"), Role, Depth - 1);
+		}
+	}
+}
+
 static void AddSchemaFieldsRecursive(TArray<TSharedPtr<FJsonValue>>& OutFields, UStruct* Struct, const FString& Prefix, EFieldRole Role, int32 Depth)
 {
 	if (!Struct || Depth < 0)
@@ -2192,10 +2266,7 @@ static void AddSchemaFieldsRecursive(TArray<TSharedPtr<FJsonValue>>& OutFields, 
 		const FString Path = Prefix.IsEmpty() ? Name : Prefix + TEXT(".") + Name;
 		OutFields.Add(MakeShared<FJsonValueObject>(BuildFieldSchemaObject(Path, Property, Role)));
 
-		if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
-		{
-			AddSchemaFieldsRecursive(OutFields, StructProperty->Struct, Path, Role, Depth - 1);
-		}
+		AddSchemaNestedProperty(OutFields, Property, Path, Role, Depth);
 	}
 }
 
@@ -2431,10 +2502,7 @@ FString UMassBattleUnitMCPApi::MCP_UnitGetSchema(const FString& OptionsJson)
 
 		const EFieldRole Role = ClassifyTopLevelField(Name);
 		Fields.Add(MakeShared<FJsonValueObject>(BuildFieldSchemaObject(Name, Property, Role)));
-		if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
-		{
-			AddSchemaFieldsRecursive(Fields, StructProperty->Struct, Name, Role, Depth - 1);
-		}
+		AddSchemaNestedProperty(Fields, Property, Name, Role, Depth);
 	}
 
 	TSharedPtr<FJsonObject> Root = MakeSuccess();
