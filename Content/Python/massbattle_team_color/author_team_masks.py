@@ -5,6 +5,7 @@ Unit materials read the existing minimap TeamColorsBuffer through Scene uniforms
 """
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 import unreal
@@ -18,11 +19,11 @@ EA = unreal.EditorAssetLibrary
 
 
 
-def backup(asset):
+def backup(asset, backup_dir):
     package = asset.get_path_name().split('.')[0]
     if package.startswith('/Game/'):
         source = ROOT / 'Content' / (package[6:] + '.uasset')
-        dest = OUT / 'Before' / (package[6:] + '.uasset')
+        dest = backup_dir / (package[6:] + '.uasset')
         if source.exists() and not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, dest)
@@ -62,8 +63,8 @@ def connect(source, output, target, pin):
     assert ME.connect_material_expressions(source, output, target, pin), (source, output, target, pin)
 
 
-def configure_base(mat, texture, mask_texture):
-    backup(mat)
+def configure_base(mat, texture, mask_texture, backup_dir):
+    backup(mat, backup_dir)
     expressions = ME.get_material_expressions(mat)
     decoded = next((x for x in expressions if isinstance(x, unreal.MaterialExpressionCustom)
                     and 'MassBattle_UnpackDP0W' in x.get_editor_property('code')), None)
@@ -132,6 +133,7 @@ def configure_base(mat, texture, mask_texture):
 
 
 def apply_masks(manifest):
+    backup_dir = ROOT.parent / '开发历史备份' / datetime.now().strftime('MB_TeamMask_%Y%m%d_%H%M%S_%f')
     data = json.loads(Path(manifest).read_text(encoding='utf-8-sig'))
     OUT.mkdir(parents=True, exist_ok=True)
     lookup = None
@@ -163,7 +165,7 @@ def apply_masks(manifest):
             else:
                 name = 'M_AutoTeam_' + base.get_name()
                 target = unreal.load_asset(SHARED + '/' + name) or unreal.AssetToolsHelpers.get_asset_tools().duplicate_asset(name, SHARED, base)
-            compiled.append(configure_base(target, lookup, textures[row['texture_id']]))
+            compiled.append(configure_base(target, lookup, textures[row['texture_id']], backup_dir))
             roots[path] = target
         target = roots[path]
         # Plugin parents are directly inherited here; preserve project MI chains.
