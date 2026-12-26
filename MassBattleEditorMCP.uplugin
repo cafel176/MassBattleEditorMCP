@@ -2,7 +2,6 @@
 	"FileVersion": 3,
 	"Version": 120,
 	"VersionName": "1.20",
-	"EngineVersion": "5.8.0",
 	"FriendlyName": "MassBattleEditorMCP",
 	"Description": "MCP editor support for MassBattleFrame 1.20 on Unreal Engine 5.8",
 	"Category": "Editor",
@@ -20,9 +19,9 @@
 	],
 	"Modules": [
 		{
-			"Name": "MassBattleEditorMCP",
+			"Name": "MassBattleEditorMCPExtensions",
 			"Type": "Editor",
-			"LoadingPhase": "Default"
+			"LoadingPhase": "PostDefault"
 		}
 	],
 	"Plugins": [
@@ -36,10 +35,6 @@
 		},
 		{
 			"Name": "Niagara",
-			"Enabled": true
-		},
-		{
-			"Name": "StructUtils",
 			"Enabled": true
 		}
 	]

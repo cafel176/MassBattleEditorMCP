@@ -4,7 +4,7 @@
 
 ## 兼容版本、依赖与许可证
 
-发布版 `v1.20` 对应 **MassBattleFrame 1.20 + Unreal Engine 5.8**。VAT 制作使用 MassBattleFrame 1.20 内置的 `MassBattleATT` 和 `MassBattleATTEditor` 模块。
+本工程使用 **MassBattleFrame 1.20 和 UE 5.8**。框架的 `MassBattleEditorMCP` 提供编辑器桥和通用 API。本插件的 [MassBattleEditorMCPExtensions](Source/MassBattleEditorMCPExtensions) 提供 Niagara 操作、源蓝图组件、示例和工具菜单。VAT 实现在框架的 `MassBattle` 与 `MassBattleEditor` 模块内。保留插件名称、内容目录和 [类重定向](Config/DefaultMassBattleEditorMCP.ini)，以兼容已有蓝图。
 
 请使用与 Unreal Engine 版本对应的分支：
 
@@ -79,8 +79,8 @@ MCP 是编辑器工具接口，skill 只描述如何组合这些工具，不把 
 
 MassBattleEditorMCP 的 Codex 入口由两层组成：
 
-1. UE 编辑器插件内的本地 TCP bridge：默认监听 `127.0.0.1:55258`。
-2. `Resources/Python/MassBattleMcpServer.py`：STDIO MCP server，把 Codex tool call 转发给 UE bridge。
+1. 使用 `-MassBattleMCP` 启动编辑器，在本机 `127.0.0.1:55258` 开启一个监听。使用 `-NoMassBattleMCP` 可禁用监听。
+2. 从 `Resources/Python/MassBattleMcpServer.py` 启动 stdio 服务。它会转到同级 MassBattleFrame 的 Python 入口并开启 Niagara 工具。通过 `massbattle_ping` 确认项目名、进程 ID 和 `niagaraGraphEditing`。
 
 安装到 Codex：
 
@@ -168,9 +168,9 @@ MassBattleEditorMCP 的 Codex 入口由两层组成：
 实现调用链如下：
 
 1. [`Resources/Python/MassBattleMcpServer.py`](Resources/Python/MassBattleMcpServer.py) 向 MCP 客户端公开 `editor_apply_create_vat_unit_from_actor`。
-2. [`MassBattleMCPBridge.cpp`](Source/MassBattleEditorMCP/Private/MassBattleMCPBridge.cpp) 或 [`MassBattleEditorMCPCommandlet.cpp`](Source/MassBattleEditorMCP/Private/MassBattleEditorMCPCommandlet.cpp) 在 Unreal Editor 内分发请求。
-3. [`MassBattleActorUnitEditorMCPApi.cpp`](Source/MassBattleEditorMCP/Private/MassBattleActorUnitEditorMCPApi.cpp) 生成并检查蓝图实例、应用组件 override、保存持久化组合 SkeletalMesh，并补齐 Actor 制作默认值。
-4. [`MassBattleUnitEditorMCPApi.cpp`](Source/MassBattleEditorMCP/Private/MassBattleUnitEditorMCPApi.cpp) 执行严格的单位制作流程，创建或刷新 StaticMesh、材质实例、VAT 数据与纹理、Renderer 蓝图和 AgentConfig。
+2. [`MassBattleMCPBridge.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleMCPBridge.cpp) 或 [`MassBattleEditorMCPCommandlet.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleEditorMCPCommandlet.cpp) 在 Unreal Editor 内分发请求。
+3. [`MassBattleActorUnitEditorMCPApi.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleActorUnitEditorMCPApi.cpp) 生成并检查蓝图实例、应用组件 override、保存持久化组合 SkeletalMesh，并补齐 Actor 制作默认值。
+4. [`MassBattleUnitEditorMCPApi.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleUnitEditorMCPApi.cpp) 执行严格的单位制作流程，创建或刷新 StaticMesh、材质实例、VAT 数据与纹理、Renderer 蓝图和 AgentConfig。
 
 VAT 单位创建会先使用发现到的原始贴图；如果基于文件名的贴图发现漏掉源材质贴图，Editor MCP 可以在创建 VAT 材质实例前从源 SkeletalMesh 材质继承常见贴图参数和 used textures。`defaulted_original_textures_from_source_material` warning 是复核项，需要检查生成材质依赖是否指向预期贴图。
 
@@ -180,19 +180,13 @@ Actor 制作未传 `animations` 时，默认使用 `/Game/Unit/Action/Solider` �
 
 严格的非 selection VAT create 需要这些 canonical 字段：`skeletal_mesh`、`unit_name`、`target_package_path`、`parent_material`、`source_renderer_class`、`niagara_system`、`vat_sample_rate`、`animations`。Actor wrapper 会在进入严格流程前补齐文档约定的动画、采样率和 LOD 默认值。刷新已有单位使用 `target_unit`；新建单位还必须提供 `template_unit`、`target_unit_package_path`、`subtype`。刷新已生成资产时应传 `overwrite_existing=true` 和 `refresh_materials=true`，否则旧 StaticMesh 会阻止执行，避免静默复用白材质或无动画资产。
 
-VAT 单位的 MassBattleTools DoAll 对应关系：
-
-1. `FillTex`、`FillLod`、`FillAnim` 解析贴图、LOD 设置和动画数组。
-2. `CreateStaticMeshAndMat` 转换 SkeletalMesh，并创建 VAT 材质实例。
-3. `CreateVATTextures` 创建或更新 AnimToTexture DataAsset，烘焙 VAT 贴图，写入 AnimDataTex，并更新材质实例。
-4. `CreateDataAsset` 把 `Visualize`、`LODShared`、`AnimShared` 和运行时采样率默认值写入单位配置。
-5. `CreateRenderer` 复制或更新 renderer 蓝图默认值。
+本工程的 `MassBattleTools` 使用 `UMassBattleActorExportWidget`。输入准备保留 `PrepareVatSourceMesh`，随后调用 1.20 导出逻辑生成网格与材质、Renderer、单位配置、动画数据和 VAT 纹理。更新后可运行 `MassBattle.MCP.Embedded` 和 `MassBattle.MCP.Project`，并在独立测试目录执行一次 DoAll 验证烘焙结果。
 
 apply 调用会先执行 validate，失败时不写资产。plan/validate 调用只是把这些步骤暴露出来供复核；普通 AI 命令应一次性提供完整 spec。
 
 ## 默认风格与可选模板工作流
 
-默认风格 profile 位于 `Resources/UnitManagementStyles/default.massbattle_unit_style.json`。
+默认风格 profile 位于 `../MassBattleFrame/Resources/MCP/UnitManagementStyles/default.massbattle_unit_style.json`。
 它不是运行时功能，而是给 AI 和 MCP 工具使用的制作上下文：扫描根目录、单位组织规则、单位 authoring 默认值，以及批处理 FX 模板。
 `unit_create` 未传 `template_unit` 时，会读取 `authoring_defaults.default_unit_template` 作为默认单位模板；项目应在使用前配置这个路径。
 

@@ -19,7 +19,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogMassBattleNiagaraMCPApi, Log, All);
  * query, read, export text, union-merge write, and explicit delete.
  */
 UCLASS()
-class MASSBATTLEEDITORMCP_API UMassBattleNiagaraMCPApi : public UBlueprintFunctionLibrary
+class MASSBATTLEEDITORMCPEXTENSIONS_API UMassBattleNiagaraMCPApi : public UBlueprintFunctionLibrary
 {
 	GENERATED_BODY()
 

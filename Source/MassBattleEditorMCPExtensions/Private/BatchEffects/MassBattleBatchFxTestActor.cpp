@@ -13,7 +13,7 @@
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "MassAPISubsystem.h"
-#include "MassBattleEditorMCP.h"
+#include "MassBattleLegacyRendererLookup.h"
 #include "NiagaraComponent.h"
 #include "NiagaraEmitterInstance.h"
 #include "NiagaraSystemInstance.h"
@@ -135,8 +135,7 @@ namespace
 			{
 				switch (AttackState->State)
 				{
-					case EAttackState::Aim_FirstExec:
-					case EAttackState::Aim:
+					case EAttackState::Aligning:
 						++Aim;
 						break;
 					case EAttackState::PreCast_FirstExec:
@@ -156,7 +155,7 @@ namespace
 		}
 
 		UE_LOG(
-			LogMassBattleEditorMCP,
+			LogTemp,
 			Display,
 			TEXT("[%s] AgentState{Found=%d Locked=%d Targets=%d Chasing=%d Attacking=%d Aim=%d PreCast=%d PostCast=%d Cooling=%d}"),
 			Prefix,
@@ -199,12 +198,12 @@ namespace
 			TPair<const TCHAR*, int32>(TEXT("YellowProjectileAttached"), 78),
 			TPair<const TCHAR*, int32>(TEXT("ImpactExplosionBurst"), 79)})
 		{
-			AMassBattleFxRenderer* Renderer = MassBattleSubsystem->FxRenderers.FindRef(Entry.Value);
+			AMassBattleFxRenderer* Renderer = FindDemoFxRenderer(*MassBattleSubsystem, Entry.Value);
 			if (!IsValid(Renderer))
 			{
 				if (bForceSummary)
 				{
-					UE_LOG(LogMassBattleEditorMCP, Error,
+					UE_LOG(LogTemp, Error,
 						TEXT("[KatyushaBatchAcceptance] %s renderer missing for SubType=%d."),
 						Entry.Key,
 						Entry.Value);
@@ -271,7 +270,7 @@ namespace
 
 			if (bForceSummary || (bChanged && (ValidComponents > 0 || ActiveParticles > 0 || VisibleAttachedSlots > 0 || PendingBurstEvents > 0)))
 			{
-				UE_LOG(LogMassBattleEditorMCP, Display,
+				UE_LOG(LogTemp, Display,
 					TEXT("[KatyushaBatchAcceptance] %s SubType=%d Current{Batches=%d Components=%d Active=%d Particles=%d AttachedSlots=%d VisibleAttached=%d PendingBurst=%d} Peak{Batches=%d Components=%d Active=%d Particles=%d AttachedSlots=%d VisibleAttached=%d PendingBurst=%d}"),
 					Entry.Key,
 					Entry.Value,
@@ -313,7 +312,7 @@ namespace
 
 		if (AttackerResults.Num() != KatyushaExpectedAttackers || TargetResults.IsEmpty())
 		{
-			UE_LOG(LogMassBattleEditorMCP, Display,
+			UE_LOG(LogTemp, Display,
 				TEXT("[KatyushaBatchAcceptance] Waiting for Mass formations: attackers=%d/%d targets=%d."),
 				AttackerResults.Num(),
 				KatyushaExpectedAttackers,
@@ -356,7 +355,7 @@ namespace
 			FAgentTaskVisualizationConfig());
 		if (!TestActor->AcceptanceAttackTask)
 		{
-			UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[KatyushaBatchAcceptance] Failed to create native ChaseAttack task."));
+			UE_LOG(LogTemp, Error, TEXT("[KatyushaBatchAcceptance] Failed to create native ChaseAttack task."));
 			return false;
 		}
 
@@ -368,7 +367,7 @@ namespace
 			FVector::ZeroVector,
 			KatyushaAttackerTeam,
 			AcceptanceDiagnosticsSearchRadius);
-		UE_LOG(LogMassBattleEditorMCP, Display,
+		UE_LOG(LogTemp, Display,
 			TEXT("[KatyushaBatchAcceptance] Native ChaseAttack issued: attackers=%d rockets-per-attacker=%d expected-projectile-events-per-volley=%d target-team=%d. No FX was spawned by the harness."),
 			Attackers.Num(),
 			KatyushaRocketsPerAttacker,
@@ -405,12 +404,12 @@ namespace
 			TPair<const TCHAR*, int32>(TEXT("InfantryTracerBurst"), 43),
 			TPair<const TCHAR*, int32>(TEXT("TankMuzzleRingBurst"), 44)})
 		{
-			AMassBattleFxRenderer* Renderer = MassBattleSubsystem->FxRenderers.FindRef(Entry.Value);
+			AMassBattleFxRenderer* Renderer = FindDemoFxRenderer(*MassBattleSubsystem, Entry.Value);
 			if (!IsValid(Renderer))
 			{
 				if (bForceSummary)
 				{
-					UE_LOG(LogMassBattleEditorMCP, Error,
+					UE_LOG(LogTemp, Error,
 						TEXT("[InstantAttackBatchAcceptance] %s renderer missing for SubType=%d."),
 						Entry.Key,
 						Entry.Value);
@@ -465,7 +464,7 @@ namespace
 
 			if (bForceSummary || (bChanged && (ValidComponents > 0 || ActiveParticles > 0 || PendingBurstEvents > 0)))
 			{
-				UE_LOG(LogMassBattleEditorMCP, Display,
+				UE_LOG(LogTemp, Display,
 					TEXT("[InstantAttackBatchAcceptance] %s SubType=%d Current{Batches=%d Components=%d Active=%d Particles=%d PendingBurst=%d} Peak{Batches=%d Components=%d Active=%d Particles=%d PendingBurst=%d}"),
 					Entry.Key,
 					Entry.Value,
@@ -503,7 +502,7 @@ namespace
 
 		if (AttackerResults.Num() != InstantAttackExpectedAttackers || TargetResults.IsEmpty())
 		{
-			UE_LOG(LogMassBattleEditorMCP, Display,
+			UE_LOG(LogTemp, Display,
 				TEXT("[InstantAttackBatchAcceptance] Waiting for Mass formations: attackers=%d/%d targets=%d."),
 				AttackerResults.Num(),
 				InstantAttackExpectedAttackers,
@@ -546,7 +545,7 @@ namespace
 			FAgentTaskVisualizationConfig());
 		if (!TestActor->AcceptanceAttackTask)
 		{
-			UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[InstantAttackBatchAcceptance] Failed to create native ChaseAttack task."));
+			UE_LOG(LogTemp, Error, TEXT("[InstantAttackBatchAcceptance] Failed to create native ChaseAttack task."));
 			return false;
 		}
 
@@ -558,7 +557,7 @@ namespace
 			FVector::ZeroVector,
 			InstantAttackAttackerTeam,
 			AcceptanceDiagnosticsSearchRadius);
-		UE_LOG(LogMassBattleEditorMCP, Display,
+		UE_LOG(LogTemp, Display,
 			TEXT("[InstantAttackBatchAcceptance] Native ChaseAttack issued: attackers=%d target-team=%d. The harness spawned no FX; all SubType 42/43/44 events must come from unit attack configuration."),
 			Attackers.Num(),
 			InstantAttackTargetTeam);
@@ -660,7 +659,7 @@ void AMassBattleBatchFxTestActor::BeginPlay()
 				false);
 		}
 
-		UE_LOG(LogMassBattleEditorMCP, Display,
+		UE_LOG(LogTemp, Display,
 			TEXT("[InstantAttackBatchAcceptance] Harness started. It will issue native ChaseAttack for 64 mixed attackers and observe SubTypes 42/43/44; direct FX spawning is disabled."));
 		return;
 	}
@@ -720,7 +719,7 @@ void AMassBattleBatchFxTestActor::BeginPlay()
 				false);
 		}
 
-		UE_LOG(LogMassBattleEditorMCP, Display,
+		UE_LOG(LogTemp, Display,
 			TEXT("[KatyushaBatchAcceptance] Harness started. It will issue native ChaseAttack and observe auto-registered SubTypes 77/78/79; direct FX spawning is disabled."));
 		return;
 	}
@@ -761,7 +760,7 @@ void AMassBattleBatchFxTestActor::BeginPlay()
 			FMath::Max(InitialDelay, 0.1f));
 	}
 
-	UE_LOG(LogMassBattleEditorMCP, Display, TEXT("[ArmyVFXBatchTest] Started. AutoPlay=%s, MuzzleSubType=%d, ExplosionSubType=%d"), bAutoPlay ? TEXT("true") : TEXT("false"), MuzzleSubType, ExplosionSubType);
+	UE_LOG(LogTemp, Display, TEXT("[ArmyVFXBatchTest] Started. AutoPlay=%s, MuzzleSubType=%d, ExplosionSubType=%d"), bAutoPlay ? TEXT("true") : TEXT("false"), MuzzleSubType, ExplosionSubType);
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 8.0f, FColor::Green, TEXT("ArmyVFX batch test ready: 1=Muzzle, 2=Explosion, Space=Both"));
@@ -772,7 +771,7 @@ void AMassBattleBatchFxTestActor::WarmUpRenderers()
 {
 	SpawnGrid(MuzzleSubType, MuzzleCenter, MuzzleScale, 1.5f, TEXT("MuzzleWarmup"));
 	SpawnGrid(ExplosionSubType, ExplosionCenter, ExplosionScale, 5.0f, TEXT("ExplosionWarmup"));
-	UE_LOG(LogMassBattleEditorMCP, Display, TEXT("[ArmyVFXBatchTest] Renderer warm-up requested; visible auto-play follows after %.2fs."), InitialDelay);
+	UE_LOG(LogTemp, Display, TEXT("[ArmyVFXBatchTest] Renderer warm-up requested; visible auto-play follows after %.2fs."), InitialDelay);
 }
 
 void AMassBattleBatchFxTestActor::TriggerMuzzle()
@@ -809,7 +808,7 @@ void AMassBattleBatchFxTestActor::LogRendererDiagnostics(float SecondsAfterTrigg
 	UMassBattleSubsystem* MassBattleSubsystem = UMassBattleSubsystem::GetPtr(this);
 	if (!MassBattleSubsystem)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[ArmyVFXBatchTest] Diagnostics t+%.1fs failed: MassBattleSubsystem is unavailable."), SecondsAfterTrigger);
+		UE_LOG(LogTemp, Error, TEXT("[ArmyVFXBatchTest] Diagnostics t+%.1fs failed: MassBattleSubsystem is unavailable."), SecondsAfterTrigger);
 		return;
 	}
 
@@ -817,10 +816,10 @@ void AMassBattleBatchFxTestActor::LogRendererDiagnostics(float SecondsAfterTrigg
 		TPair<const TCHAR*, int32>(TEXT("Muzzle"), MuzzleSubType),
 		TPair<const TCHAR*, int32>(TEXT("Explosion"), ExplosionSubType)})
 	{
-		AMassBattleFxRenderer* Renderer = MassBattleSubsystem->FxRenderers.FindRef(Entry.Value);
+		AMassBattleFxRenderer* Renderer = FindDemoFxRenderer(*MassBattleSubsystem, Entry.Value);
 		if (!IsValid(Renderer))
 		{
-			UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[ArmyVFXBatchTest] Diagnostics t+%.1fs %s: renderer missing for SubType=%d."), SecondsAfterTrigger, Entry.Key, Entry.Value);
+			UE_LOG(LogTemp, Error, TEXT("[ArmyVFXBatchTest] Diagnostics t+%.1fs %s: renderer missing for SubType=%d."), SecondsAfterTrigger, Entry.Key, Entry.Value);
 			continue;
 		}
 
@@ -855,7 +854,7 @@ void AMassBattleBatchFxTestActor::LogRendererDiagnostics(float SecondsAfterTrigg
 		}
 
 		UE_LOG(
-			LogMassBattleEditorMCP,
+			LogTemp,
 			Display,
 			TEXT("[ArmyVFXBatchTest] Diagnostics t+%.1fs %s: SubType=%d, Batches=%d, ValidComponents=%d, ActiveComponents=%d, CompleteComponents=%d, ActiveParticles=%d, PendingBurstEvents=%d"),
 			SecondsAfterTrigger,
@@ -875,20 +874,22 @@ void AMassBattleBatchFxTestActor::SpawnGrid(int32 SubTypeIndex, const FVector& L
 	UMassBattleSubsystem* MassBattleSubsystem = UMassBattleSubsystem::GetPtr(this);
 	if (!MassBattleSubsystem)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[ArmyVFXBatchTest] %s trigger failed: MassBattleSubsystem is unavailable."), Label);
+		UE_LOG(LogTemp, Error, TEXT("[ArmyVFXBatchTest] %s trigger failed: MassBattleSubsystem is unavailable."), Label);
 		return;
 	}
 
-	if (!MassBattleSubsystem->FxRenderers.Contains(SubTypeIndex))
+	AMassBattleFxRenderer* Renderer = FindDemoFxRenderer(*MassBattleSubsystem, SubTypeIndex);
+	if (!Renderer)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error, TEXT("[ArmyVFXBatchTest] %s trigger failed: no FxRenderer is registered for SubType %d."), Label, SubTypeIndex);
+		UE_LOG(LogTemp, Error, TEXT("[ArmyVFXBatchTest] %s trigger failed: no FxRenderer is registered for SubType %d."), Label, SubTypeIndex);
 		return;
 	}
 
 	FFxConfig Config;
 	Config.bEnable = true;
+	Config.RendererClass = Renderer->GetClass();
 	Config.SubType_Index = SubTypeIndex;
-	Config.StyleType = EEStyleType::Style0;
+	Config.StyleType_Index = 0;
 	Config.Transform = FTransform3f::Identity;
 	Config.Transform.SetScale3D(FVector3f(EffectScale));
 	Config.bAttached = false;
@@ -914,7 +915,7 @@ void AMassBattleBatchFxTestActor::SpawnGrid(int32 SubTypeIndex, const FVector& L
 	}
 
 	UE_LOG(
-		LogMassBattleEditorMCP,
+		LogTemp,
 		Display,
 		TEXT("[ArmyVFXBatchTest] Triggered %s: SubType=%d, Events=%d"),
 		Label,

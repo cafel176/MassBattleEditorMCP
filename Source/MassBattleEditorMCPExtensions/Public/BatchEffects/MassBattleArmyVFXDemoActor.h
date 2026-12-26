@@ -17,7 +17,7 @@ class UTextRenderComponent;
  * AMassBattleFxRenderer actor registered for the effect SubType.
  */
 UCLASS(Blueprintable)
-class MASSBATTLEEDITORMCP_API AMassBattleArmyVFXDemoActor : public AActor
+class MASSBATTLEEDITORMCPEXTENSIONS_API AMassBattleArmyVFXDemoActor : public AActor
 {
 	GENERATED_BODY()
 

@@ -1,21 +1,21 @@
 using UnrealBuildTool;
 
-public class MassBattleEditorMCP : ModuleRules
+public class MassBattleEditorMCPExtensions : ModuleRules
 {
-	public MassBattleEditorMCP(ReadOnlyTargetRules Target) : base(Target)
+	public MassBattleEditorMCPExtensions(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
-		
+
 		PublicIncludePaths.AddRange(
 			new string[] {
 			}
 		);
-				
+
 		PrivateIncludePaths.AddRange(
 			new string[] {
 			}
 		);
-			
+
 		PublicDependencyModuleNames.AddRange(
 			new string[]
 			{
@@ -28,7 +28,7 @@ public class MassBattleEditorMCP : ModuleRules
 				"MassBattleEditor"
 			}
 		);
-			
+
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
@@ -47,11 +47,9 @@ public class MassBattleEditorMCP : ModuleRules
 				"Settings",
 				"Niagara",
 				"NiagaraEditor",
-				"MassBattleATT",
-				"MassBattleATTEditor",
+				"MassBattleEditorMCP",
 				"AnimationBlueprintLibrary",
 				"MaterialEditor",
-				"StructUtils",
 				"AssetTools",
 				"AssetRegistry",
 				"MeshUtilities",
@@ -62,6 +60,7 @@ public class MassBattleEditorMCP : ModuleRules
 				"StaticMeshDescription",
 				"Json",
 				"JsonUtilities",
+				"BlueprintGraph",
 				"Sockets",
 				"Networking"
 			}

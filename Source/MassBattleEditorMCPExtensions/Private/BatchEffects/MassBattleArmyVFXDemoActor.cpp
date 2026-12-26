@@ -10,7 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
-#include "MassBattleEditorMCP.h"
+#include "MassBattleLegacyRendererLookup.h"
 #include "NiagaraComponent.h"
 #include "NiagaraEmitterInstance.h"
 #include "NiagaraSystem.h"
@@ -213,7 +213,7 @@ void AMassBattleArmyVFXDemoActor::BeginPlay()
 	}
 
 	UpdateStatusText();
-	UE_LOG(LogMassBattleEditorMCP, Display,
+	UE_LOG(LogTemp, Display,
 		TEXT("[ArmyVFXFaithfulBatch] Demo started: entries=%d, source_components=0, unbatched_components=0."),
 		ArmyVFXDemoCount);
 }
@@ -227,7 +227,7 @@ void AMassBattleArmyVFXDemoActor::EndPlay(const EEndPlayReason::Type EndPlayReas
 void AMassBattleArmyVFXDemoActor::WarmUpAllRenderers()
 {
 	TriggerAllInternal(true);
-	UE_LOG(LogMassBattleEditorMCP, Display,
+	UE_LOG(LogTemp, Display,
 		TEXT("[ArmyVFXFaithfulBatch] Warm-up requested for all 27 placed renderers below the stage."));
 }
 
@@ -246,7 +246,7 @@ void AMassBattleArmyVFXDemoActor::TriggerAllBatchEffects()
 			false);
 	}
 
-	UE_LOG(LogMassBattleEditorMCP, Display,
+	UE_LOG(LogTemp, Display,
 		TEXT("[ArmyVFXFaithfulBatch] Visible gallery triggered: entries=27, recipe_steps=33, API=SpawnBatchedFx."));
 	if (GEngine)
 	{
@@ -331,9 +331,10 @@ void AMassBattleArmyVFXDemoActor::SpawnRecipeStep(
 {
 	const FArmyVFXDemoSpec& Spec = GArmyVFXDemoSpecs[SpecIndex];
 	UMassBattleSubsystem* MassBattleSubsystem = UMassBattleSubsystem::GetPtr(this);
-	if (!MassBattleSubsystem || !MassBattleSubsystem->FxRenderers.Contains(Spec.SubType))
+	AMassBattleFxRenderer* Renderer = MassBattleSubsystem ? FindDemoFxRenderer(*MassBattleSubsystem, Spec.SubType, Spec.RendererClass) : nullptr;
+	if (!Renderer)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error,
+		UE_LOG(LogTemp, Error,
 			TEXT("[ArmyVFXFaithfulBatch] Missing placed renderer: index=%d name=%s subtype=%d class=%s."),
 			SpecIndex + 1, Spec.Name, Spec.SubType, Spec.RendererClass);
 		return;
@@ -341,8 +342,9 @@ void AMassBattleArmyVFXDemoActor::SpawnRecipeStep(
 
 	FFxConfig Config;
 	Config.bEnable = true;
+	Config.RendererClass = Renderer->GetClass();
 	Config.SubType_Index = Spec.SubType;
-	Config.StyleType = static_cast<EEStyleType>(FMath::Clamp(StyleIndex, 0, 31));
+	Config.StyleType_Index = FMath::Clamp(StyleIndex, 0, 31);
 	Config.SoftNiagaraAsset.Reset();
 	Config.SoftCascadeAsset.Reset();
 	Config.NiagaraAsset = nullptr;
@@ -388,7 +390,7 @@ void AMassBattleArmyVFXDemoActor::LogAcceptanceDiagnosticsAt(float SecondsAfterT
 	UMassBattleSubsystem* MassBattleSubsystem = UMassBattleSubsystem::GetPtr(this);
 	if (!MassBattleSubsystem)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error,
+		UE_LOG(LogTemp, Error,
 			TEXT("[ArmyVFXFaithfulBatch][Summary] t=%.2f MassBattleSubsystem unavailable."),
 			SecondsAfterTrigger);
 		return;
@@ -407,11 +409,11 @@ void AMassBattleArmyVFXDemoActor::LogAcceptanceDiagnosticsAt(float SecondsAfterT
 	for (int32 Index = 0; Index < ArmyVFXDemoCount; ++Index)
 	{
 		const FArmyVFXDemoSpec& Spec = GArmyVFXDemoSpecs[Index];
-		AMassBattleFxRenderer* Renderer = MassBattleSubsystem->FxRenderers.FindRef(Spec.SubType);
+		AMassBattleFxRenderer* Renderer = FindDemoFxRenderer(*MassBattleSubsystem, Spec.SubType, Spec.RendererClass);
 		if (!IsValid(Renderer))
 		{
 			++MissingRendererCount;
-			UE_LOG(LogMassBattleEditorMCP, Error,
+			UE_LOG(LogTemp, Error,
 				TEXT("[ArmyVFXFaithfulBatch][Effect] index=%d name=%s subtype=%d renderer=missing expected_class=%s."),
 				Index + 1, Spec.Name, Spec.SubType, Spec.RendererClass);
 			continue;
@@ -466,7 +468,7 @@ void AMassBattleArmyVFXDemoActor::LogAcceptanceDiagnosticsAt(float SecondsAfterT
 		TotalActiveComponents += ActiveComponents;
 		TotalParticles += ActiveParticles;
 
-		UE_LOG(LogMassBattleEditorMCP, Display,
+		UE_LOG(LogTemp, Display,
 			TEXT("[ArmyVFXFaithfulBatch][Effect] t=%.2f index=%d name=%s subtype=%d asset_match=%s batches=%d components=%d active_components=%d cpu_particles=%d attached_slots=%d visible_attached_slots=%d pending_burst=%d target=%s actual=%s."),
 			SecondsAfterTrigger,
 			Index + 1,
@@ -504,10 +506,10 @@ void AMassBattleArmyVFXDemoActor::LogAcceptanceDiagnosticsAt(float SecondsAfterT
 		MismatchedAssetCount);
 	if (bPass)
 	{
-		UE_LOG(LogMassBattleEditorMCP, Display, TEXT("%s"), *Summary);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Summary);
 	}
 	else
 	{
-		UE_LOG(LogMassBattleEditorMCP, Error, TEXT("%s"), *Summary);
+		UE_LOG(LogTemp, Error, TEXT("%s"), *Summary);
 	}
 }

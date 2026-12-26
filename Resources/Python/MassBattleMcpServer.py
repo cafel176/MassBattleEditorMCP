@@ -1,7 +1,22 @@
+import sys
+
+if __name__ == "__main__":
+    # Keep the historical launcher path, but expose both the framework and Niagara tools
+    # from the same session when running alongside the integrated 1.20 server.
+    from pathlib import Path
+    import os
+    import runpy
+
+    bundled = Path(__file__).resolve().parents[3] / "MassBattleFrame" / "Resources" / "MCP" / "Python"
+    if (bundled / "MassBattleMcpServer.py").is_file():
+        os.environ["MASSBATTLE_MCP_NIAGARA"] = "1"
+        sys.path.insert(0, str(bundled))
+        runpy.run_path(str(bundled / "MassBattleMcpServer.py"), run_name="__main__")
+        sys.exit(0)
+
 import asyncio
 import json
 import logging
-import sys
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Optional
 

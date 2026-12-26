@@ -4,7 +4,7 @@
 
 ## Compatibility, Dependencies, and License
 
-Release `v1.20` targets **MassBattleFrame 1.20** on **Unreal Engine 5.8**. VAT authoring uses the `MassBattleATT` and `MassBattleATTEditor` modules included with MassBattleFrame 1.20.
+This integration targets **MassBattleFrame 1.20 and UE 5.8**. The framework owns the `MassBattleEditorMCP` bridge and common APIs. This plugin contributes [MassBattleEditorMCPExtensions](Source/MassBattleEditorMCPExtensions) for Niagara operations, source Blueprint components, examples and editor menus. VAT lives in `MassBattle` and `MassBattleEditor`. Keep this plugin's name, Content folder and [class redirects](Config/DefaultMassBattleEditorMCP.ini) for existing Blueprints.
 
 Use the branch that matches your Unreal Engine version:
 
@@ -79,8 +79,8 @@ MCP is the editor tool interface. For unit authoring, the default AI-facing path
 
 MassBattleEditorMCP has two Codex-facing layers:
 
-1. A local TCP bridge inside the UE editor plugin, listening on `127.0.0.1:55258` by default.
-2. `Resources/Python/MassBattleMcpServer.py`, a STDIO MCP server that forwards Codex tool calls to the UE bridge.
+1. Start the editor with `-MassBattleMCP` to listen on `127.0.0.1:55258`. Use `-NoMassBattleMCP` to disable the listener.
+2. Launch `Resources/Python/MassBattleMcpServer.py` over stdio. It invokes the sibling MassBattleFrame server and enables Niagara tools. Check the project, PID and `niagaraGraphEditing` with `massbattle_ping`.
 
 Install to Codex:
 
@@ -178,9 +178,9 @@ The Python bridge uses a short 5-second connection timeout and a separate 600-se
 The implementation path is:
 
 1. [`Resources/Python/MassBattleMcpServer.py`](Resources/Python/MassBattleMcpServer.py) exposes `editor_apply_create_vat_unit_from_actor` to MCP clients.
-2. [`MassBattleMCPBridge.cpp`](Source/MassBattleEditorMCP/Private/MassBattleMCPBridge.cpp) or [`MassBattleEditorMCPCommandlet.cpp`](Source/MassBattleEditorMCP/Private/MassBattleEditorMCPCommandlet.cpp) dispatches the request inside Unreal Editor.
-3. [`MassBattleActorUnitEditorMCPApi.cpp`](Source/MassBattleEditorMCP/Private/MassBattleActorUnitEditorMCPApi.cpp) spawns and inspects the Blueprint, applies component overrides, assembles a persistent SkeletalMesh, and resolves Actor-authoring defaults.
-4. [`MassBattleUnitEditorMCPApi.cpp`](Source/MassBattleEditorMCP/Private/MassBattleUnitEditorMCPApi.cpp) runs the strict unit workflow that creates or refreshes the StaticMesh, material instances, VAT data and textures, renderer Blueprint, and AgentConfig.
+2. [`MassBattleMCPBridge.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleMCPBridge.cpp) or [`MassBattleEditorMCPCommandlet.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleEditorMCPCommandlet.cpp) dispatches the request inside Unreal Editor.
+3. [`MassBattleActorUnitEditorMCPApi.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleActorUnitEditorMCPApi.cpp) spawns and inspects the Blueprint, applies component overrides, assembles a persistent SkeletalMesh, and resolves Actor-authoring defaults.
+4. [`MassBattleUnitEditorMCPApi.cpp`](../MassBattleFrame/Source/MassBattleEditorMCP/Private/MassBattleUnitEditorMCPApi.cpp) runs the strict unit workflow that creates or refreshes the StaticMesh, material instances, VAT data and textures, renderer Blueprint, and AgentConfig.
 
 VAT unit creation first uses discovered original textures. If filename-based discovery misses a source material texture, the editor MCP can inherit common texture parameters and used textures from the source skeletal material before creating the VAT material instance. Treat `defaulted_original_textures_from_source_material` warnings as review items and verify the generated material dependencies.
 
@@ -192,13 +192,7 @@ Strict non-selection VAT create requires canonical complete inputs: `skeletal_me
 
 MassBattleTools DoAll correspondence for VAT units:
 
-The `Content/ActorToMassBattleUnitEditor/MassBattleTools` widget uses the MCP-owned `MassBattleMCPVatSource` and `PrepareVatSourceMesh` entry point for skeletal meshes, Actor Blueprints, and Actor instances. Actor preparation reuses the MCP assembly implementation; caller-owned instances are never destroyed. The widget and MCP both call `BakeVatTextures`, which uses the official AnimToTexture API. These paths do not require the ordinary-edition `MassBattleVatSource`, `TryPrepareVatSourceMesh`, or `BakeMassBattleVAT` additions. Run the `MassBattle.MCP.MassBattleTools` editor automation test after framework updates to verify Blueprint compilation, widget construction, and source failure handling.
-
-1. `FillTex`, `FillLod`, and `FillAnim` resolve textures, LOD settings, and animation arrays.
-2. `CreateStaticMeshAndMat` converts the skeletal mesh and creates VAT material instances.
-3. `CreateVATTextures` creates or updates the AnimToTexture DataAsset, bakes VAT textures, writes AnimDataTex, and updates material instances.
-4. `CreateDataAsset` writes `Visualize`, `LODShared`, `AnimShared`, and runtime sample-rate defaults to the unit config.
-5. `CreateRenderer` duplicates or updates the renderer Blueprint defaults.
+The `MassBattleTools` widget derives from `UMassBattleActorExportWidget`. It keeps `PrepareVatSourceMesh` for source preparation and uses the 1.20 exporter for the mesh and materials, renderer, unit config, animation data and VAT textures. After an upgrade, run `MassBattle.MCP.Embedded` and `MassBattle.MCP.Project`, then check a DoAll bake in an isolated output folder.
 
 The apply call runs validation before writing assets. The plan and validate calls expose these steps for review, but a normal AI command should still provide the complete spec up front.
 
@@ -279,7 +273,7 @@ Pin references accept an existing contextual node `reference` or an earlier inse
 
 ## Default Style And Optional Template Workflow
 
-The default style profile is `Resources/UnitManagementStyles/default.massbattle_unit_style.json`.
+The default style profile is `../MassBattleFrame/Resources/MCP/UnitManagementStyles/default.massbattle_unit_style.json`.
 It is not a runtime feature. It is authoring context for AI and MCP tools: scan roots, unit organization rules, unit authoring defaults, and batch FX templates.
 When `unit_create` does not receive `template_unit`, it reads `authoring_defaults.default_unit_template` as the default unit template. Configure that path before using default-template creation.
 

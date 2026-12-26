@@ -11,7 +11,7 @@ class UMassBattleBPTaskAgentsChaseAttack;
 
 /** Editor-only PIE harness for exercising MassBattle NDC burst renderers. */
 UCLASS(Blueprintable)
-class MASSBATTLEEDITORMCP_API AMassBattleBatchFxTestActor : public AActor
+class MASSBATTLEEDITORMCPEXTENSIONS_API AMassBattleBatchFxTestActor : public AActor
 {
 	GENERATED_BODY()
 
